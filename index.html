@@ -1157,14 +1157,16 @@ async function callGradingApi(bodyObj) {
   }
   const resp = await fetch(url, {
     method: "POST",
+    redirect: "follow",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(Object.assign({}, bodyObj, { idToken }))
   });
+  const rawText = await resp.text();
   let data = null;
   try {
-    data = await resp.json();
+    data = JSON.parse(rawText);
   } catch {
-    throw new Error(`後端回應異常（HTTP ${resp.status}），請確認 GAS 部署網址與存取權限。`);
+    throw new Error(`後端回應非 JSON（HTTP ${resp.status}）：${rawText.slice(0, 120)}`);
   }
   if (!data || !data.ok) {
     const code = data && data.code ? data.code : "";
@@ -1359,11 +1361,14 @@ function renderPickerRows() {
 async function callGasApi(action, extraPayload = {}) {
   const gasUrl = getActiveGasUrl();
   if (!gasUrl) throw new Error("尚未設定 GAS 網址");
-  if (!idToken) throw new Error("尚未完成 Google 登入");
+  if (!idToken || !isTokenAlive(idToken)) {
+    clearAuthSession(true, "Google 登入已過期或尚未登入，請重新登入後再試。");
+    throw new Error("尚未完成 Google 登入");
+  }
 
-  console.log("idToken len:", idToken?.length);
   const res = await fetch(gasUrl, {
     method: "POST",
+    redirect: "follow",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
       action,
@@ -1371,12 +1376,27 @@ async function callGasApi(action, extraPayload = {}) {
       ...extraPayload
     })
   });
-  const data = await res.json();
+
+  const rawText = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(rawText);
+  } catch {
+    throw new Error(`GAS 回應非 JSON（HTTP ${res.status}）：${rawText.slice(0, 120)}`);
+  }
+
   if (!data || data.ok === false) {
+    const code = data && data.code ? data.code : "";
+    if (code === "TOKEN_EXPIRED" || code === "TOKEN_INVALID" || code === "MISSING_TOKEN") {
+      clearAuthSession(true, data.error || "登入憑證已失效，請重新登入。");
+    } else if (code === "UNAUTHORIZED") {
+      clearAuthSession(true, data.error || "此 Google 帳號不在閱卷教師白名單內。");
+    }
     throw new Error(data?.error || `GAS 操作失敗：${action}`);
   }
   return data;
 }
+
 
 async function loadPendingFiles(folderId = "") {
   const tbody = $("pickerRows");
@@ -1393,8 +1413,9 @@ async function loadPendingFiles(folderId = "") {
     renderPickerRows();
     updatePickerSummary();
   } catch (err) {
+    console.error("loadPendingFiles error:", err);
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="3" style="padding:12px; color:#f87171;">${escapeHtml(err.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="3" style="padding:12px; color:#f87171;">${escapeHtml(err?.message || String(err))}</td></tr>`;
     }
   }
 }
