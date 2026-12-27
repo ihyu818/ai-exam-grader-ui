@@ -677,6 +677,40 @@
 
 <div class="toast" id="toast"></div>
 
+<div class="card" id="filePickerCard" style="padding:14px 16px; margin-bottom:14px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div>
+      <strong>待閱卷檔案總管（01_待閱卷）</strong>
+      <span id="pickerBreadcrumb" class="mono" style="margin-left:8px; opacity:.8;">/</span>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="btn" id="btnPickerUp">上一層</button>
+      <button type="button" class="btn" id="btnPickerRefresh">重新整理</button>
+    </div>
+  </div>
+
+  <div style="margin-top:10px; max-height:260px; overflow:auto; border:1px solid #334155; border-radius:8px;">
+    <table style="width:100%; border-collapse:collapse; font-size:13px;">
+      <thead>
+        <tr style="text-align:left; border-bottom:1px solid #334155;">
+          <th style="padding:8px;">名稱</th>
+          <th style="padding:8px; width:84px;">參考答案</th>
+          <th style="padding:8px; width:84px;">學生作答</th>
+        </tr>
+      </thead>
+      <tbody id="pickerRows">
+        <tr><td colspan="3" style="padding:12px; opacity:.7;">請先登入 Google 帳號後按「重新整理」。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+    <input type="text" id="newJobName" placeholder="新建任務資料夾名稱（可留空，預設日期+時間）" style="flex:1; min-width:220px; padding:7px 10px;">
+    <span id="pickerSummary" class="mono" style="opacity:.85;">答案：未選｜作答：0 份</span>
+    <button type="button" class="btn btn-navy" id="btnCreateJob">建立任務並跑 Stage 0</button>
+  </div>
+</div>
+
 <script>
 // === 預設範本資料（單元 6 圓方程式 109 班） ===
 const INITIAL_CONFIG = {
@@ -1204,6 +1238,223 @@ function initConn() {
   }
   updateAuthUI();
 }
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function escapeHtmlAttr(str) {
+  return escapeHtml(str);
+}
+
+// === 待閱卷檔案總管（01_待閱卷）狀態與操作 ===
+const pickerState = {
+  rootId: "",
+  currentFolderId: "",
+  stack: [], // 儲存 { id, name } 供麵包屑與「上一層」使用
+  folders: [],
+  files: [],
+  answerFileId: "",
+  submissionIds: new Set()
+};
+
+function renderPickerBreadcrumb() {
+  const el = $("pickerBreadcrumb");
+  if (!el) return;
+  if (!pickerState.stack.length) {
+    el.textContent = "/ (01_待閱卷)";
+    return;
+  }
+  el.textContent = "/ " + pickerState.stack.map(s => s.name).join(" / ");
+}
+
+function updatePickerSummary() {
+  const el = $("pickerSummary");
+  if (!el) return;
+  const ansName = pickerState.answerFileId
+    ? (pickerState.files.find(f => f.id === pickerState.answerFileId)?.name || "已選")
+    : "未選";
+  el.textContent = `答案：${ansName}｜作答：${pickerState.submissionIds.size} 份`;
+}
+
+function renderPickerRows() {
+  const tbody = $("pickerRows");
+  if (!tbody) return;
+  const rows = [];
+
+  pickerState.folders.forEach(folder => {
+    rows.push(`
+      <tr data-folder-id="${folder.id}" data-folder-name="${escapeHtmlAttr(folder.name)}" style="cursor:pointer; border-bottom:1px solid #1e293b;">
+        <td style="padding:8px;">📁 <strong>${escapeHtml(folder.name)}</strong></td>
+        <td style="padding:8px; opacity:.5;">—</td>
+        <td style="padding:8px; opacity:.5;">—</td>
+      </tr>
+    `);
+  });
+
+  pickerState.files.forEach(file => {
+    const isAns = pickerState.answerFileId === file.id;
+    const isSub = pickerState.submissionIds.has(file.id);
+    rows.push(`
+      <tr style="border-bottom:1px solid #1e293b;">
+        <td style="padding:8px;">📄 ${escapeHtml(file.name)}</td>
+        <td style="padding:8px; text-align:center;">
+          <input type="radio" name="pickerAnswer" ${isAns ? "checked" : ""} data-ans-id="${file.id}">
+        </td>
+        <td style="padding:8px; text-align:center;">
+          <input type="checkbox" ${isSub ? "checked" : ""} data-sub-id="${file.id}">
+        </td>
+      </tr>
+    `);
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="3" style="padding:12px; opacity:.7;">此資料夾沒有支援的 PDF 或圖片檔案。</td></tr>`;
+  } else {
+    tbody.innerHTML = rows.join("");
+  }
+
+  // 雙擊資料夾進入下一層
+  tbody.querySelectorAll("tr[data-folder-id]").forEach(tr => {
+    tr.addEventListener("dblclick", () => {
+      const fid = tr.getAttribute("data-folder-id");
+      const fname = tr.getAttribute("data-folder-name") || fid;
+      pickerState.stack.push({ id: fid, name: fname });
+      loadPendingFiles(fid);
+    });
+  });
+
+  // 單選參考答案（若原本勾在作答卷，自動取消作答勾選）
+  tbody.querySelectorAll("input[data-ans-id]").forEach(radio => {
+    radio.addEventListener("change", () => {
+      const id = radio.getAttribute("data-ans-id");
+      pickerState.answerFileId = id;
+      pickerState.submissionIds.delete(id);
+      renderPickerRows();
+      updatePickerSummary();
+    });
+  });
+
+  // 多選學生作答卷（若原本是參考答案，自動清除）
+  tbody.querySelectorAll("input[data-sub-id]").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const id = chk.getAttribute("data-sub-id");
+      if (chk.checked) {
+        if (pickerState.answerFileId === id) pickerState.answerFileId = "";
+        pickerState.submissionIds.add(id);
+      } else {
+        pickerState.submissionIds.delete(id);
+      }
+      renderPickerRows();
+      updatePickerSummary();
+    });
+  });
+}
+
+async function callGasApi(action, extraPayload = {}) {
+  const gasUrl = getActiveGasUrl();
+  if (!gasUrl) throw new Error("尚未設定 GAS 網址");
+  if (!idToken) throw new Error("尚未完成 Google 登入");
+
+  const res = await fetch(gasUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action,
+      idToken,
+      ...extraPayload
+    })
+  });
+  const data = await res.json();
+  if (!data || data.ok === false) {
+    throw new Error(data?.error || `GAS 操作失敗：${action}`);
+  }
+  return data;
+}
+
+async function loadPendingFiles(folderId = "") {
+  const tbody = $("pickerRows");
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="3" style="padding:12px; opacity:.7;">載入中...</td></tr>`;
+  }
+  try {
+    const data = await callGasApi("listPendingFiles", { folderId });
+    pickerState.rootId = data.rootId || "";
+    pickerState.currentFolderId = data.currentFolderId || "";
+    pickerState.folders = data.folders || [];
+    pickerState.files = data.files || [];
+    renderPickerBreadcrumb();
+    renderPickerRows();
+    updatePickerSummary();
+  } catch (err) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="3" style="padding:12px; color:#f87171;">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+}
+
+function bindFilePickerEvents() {
+  $("btnPickerRefresh")?.addEventListener("click", () => {
+    loadPendingFiles(pickerState.currentFolderId || "");
+  });
+
+  $("btnPickerUp")?.addEventListener("click", () => {
+    if (!pickerState.stack.length) return;
+    pickerState.stack.pop();
+    const prevId = pickerState.stack.length
+      ? pickerState.stack[pickerState.stack.length - 1].id
+      : pickerState.rootId;
+    loadPendingFiles(prevId);
+  });
+
+  $("btnCreateJob")?.addEventListener("click", async () => {
+    const btn = $("btnCreateJob");
+    const jobName = ($("newJobName")?.value || "").trim();
+    const submissionFileIds = Array.from(pickerState.submissionIds);
+
+    if (!pickerState.answerFileId) {
+      alert("請先單選 1 份參考答案。");
+      return;
+    }
+    if (!submissionFileIds.length) {
+      alert("請至少勾選 1 份學生作答卷。");
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      const result = await callGasApi("createJobFromSelection", {
+        jobName,
+        answerFileId: pickerState.answerFileId,
+        submissionFileIds,
+        triggerNow: true
+      });
+      pickerState.answerFileId = "";
+      pickerState.submissionIds.clear();
+      if ($("newJobName")) $("newJobName").value = "";
+
+      if ($("jobId")) {
+        $("jobId").value = result.jobId;
+        localStorage.setItem("grading_job_id", result.jobId);
+      }
+      alert(`已建立任務：${result.folderName}\nJob ID：${result.jobId}\n已觸發 Stage 0，請稍候至 GitHub Actions 查看進度。`);
+      await loadPendingFiles(pickerState.currentFolderId || "");
+      if (typeof listRemoteJobs === "function") listRemoteJobs(true);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+// 在頁面載入後綁定事件（若你的檔案已有 DOMContentLoaded，可改把 bindFilePickerEvents() 放進去）
+bindFilePickerEvents();
 
 // === 剝離正解後的 Stage 1 盲讀 JSON ===
 function buildBlindConfig(cfg) {
