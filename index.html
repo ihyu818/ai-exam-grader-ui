@@ -1361,6 +1361,7 @@ async function callGasApi(action, extraPayload = {}) {
   if (!gasUrl) throw new Error("尚未設定 GAS 網址");
   if (!idToken) throw new Error("尚未完成 Google 登入");
 
+  console.log("idToken len:", idToken?.length);
   const res = await fetch(gasUrl, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
