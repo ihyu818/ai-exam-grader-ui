@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 閱卷設定檢視與修正（Stage 0）</title>
+<style>
+  :root {
+    --navy: #0f172a;
+    --slate: #334155;
+    --muted: #64748b;
+    --teal: #0f766e;
+    --teal-hover: #0d625c;
+    --teal-soft: #f0fdfa;
+    --teal-bd: #99f6e4;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --bd: #cbd5e1;
+    --bd-soft: #e2e8f0;
+    --amber-bg: #fffbeb;
+    --amber-bd: #fcd34d;
+    --amber-fg: #92400e;
+    --red-bg: #fef2f2;
+    --red-bd: #fca5a5;
+    --red-fg: #991b1b;
+    --green-bg: #ecfdf5;
+    --green-bd: #6ee7b7;
+    --green-fg: #065f46;
+    --blue-bg: #eff6ff;
+    --blue-fg: #1d4ed8;
+    --purple-bg: #f5f3ff;
+    --purple-fg: #6d28d9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--navy);
+    line-height: 1.5;
+    padding-bottom: 84px;
+  }
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 14px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .18);
+  }
+  .hdr-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .hdr-title h1 { margin: 0; font-size: 18px; letter-spacing: .3px; }
+  .hdr-title p { margin: 2px 0 0; font-size: 12px; color: #cbd5e1; }
+  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .wrap { max-width: 1280px; margin: 16px auto; padding: 0 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--bd-soft);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .card-hdr h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  label.fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--slate); font-weight: 600; }
+  input[type="text"], input[type="number"], input[type="url"], select, textarea {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 7px 9px;
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--navy);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, .14);
+  }
+  textarea { resize: vertical; min-height: 54px; line-height: 1.45; }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--navy);
+    padding: 7px 10px;
+    border: 1px solid var(--bd-soft);
+    border-radius: 8px;
+    background: #f8fafc;
+    cursor: pointer;
+  }
+  .check-row input { width: 15px; height: 15px; accent-color: var(--teal); margin: 0; }
+  .btn {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--bd);
+    background: #fff;
+    color: var(--navy);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background .15s, border-color .15s;
+  }
+  .btn:hover { background: #f8fafc; border-color: #94a3b8; }
+  .btn-teal { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .btn-teal:hover { background: var(--teal-hover); border-color: var(--teal-hover); }
+  .btn-navy { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .btn-navy:hover { background: #1e293b; }
+  .btn-ghost-dark { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.25); }
+  .btn-ghost-dark:hover { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.4); }
+  .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+  .btn-danger { color: var(--red-fg); border-color: var(--red-bd); background: #fff; }
+  .btn-danger:hover { background: var(--red-bg); }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill-choice { background: var(--blue-bg); color: var(--blue-fg); }
+  .pill-fill { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-bd); }
+  .pill-proof { background: var(--purple-bg); color: var(--purple-fg); }
+  .pill-ok { background: var(--green-bg); color: var(--green-fg); border: 1px solid var(--green-bd); }
+  .pill-warn { background: var(--amber-bg); color: var(--amber-fg); border: 1px solid var(--amber-bd); }
+  .pill-err { background: var(--red-bg); color: var(--red-fg); border: 1px solid var(--red-bd); }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--bd-soft);
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kpi .lbl { font-size: 12px; color: var(--muted); }
+  .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .kpi .val { font-size: 22px; font-weight: 700; color: var(--navy); line-height: 1.1; }
+  .kpi.dark { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .kpi.dark .lbl, .kpi.dark .sub { color: #cbd5e1; }
+  .kpi.dark .val { color: #fff; }
+  .kpi.warn { background: var(--amber-bg); border-color: var(--amber-bd); }
+  .kpi.warn .val { color: var(--amber-fg); }
+  .kpi.err { background: var(--red-bg); border-color: var(--red-bd); }
+  .kpi.err .val { color: var(--red-fg); }
+  .banner {
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .banner-amber { background: var(--amber-bg); border: 1px solid var(--amber-bd); color: var(--amber-fg); }
+  .banner-green { background: var(--green-bg); border: 1px solid var(--green-bd); color: var(--green-fg); }
+  .banner-red { background: var(--red-bg); border: 1px solid var(--red-bd); color: var(--red-fg); }
+  .q-card {
+    border: 1px solid var(--bd-soft);
+    border-left: 4px solid var(--bd);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  .q-card.track-choice { border-left-color: #2563eb; }
+  .q-card.track-fill { border-left-color: var(--teal); }
+  .q-card.track-proof { border-left-color: #7c3aed; }
+  .q-card.is-changed { background: #fffdf5; box-shadow: inset 0 0 0 1px #fde68a; }
+  .q-top {
+    display: grid;
+    grid-template-columns: 110px 108px 72px 72px 1fr auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .q-sub {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--bd-soft);
+    display: grid;
+    gap: 8px 10px;
+  }
+  .q-sub.choice { grid-template-columns: 120px 170px 180px 1fr; }
+  .q-sub.fill { grid-template-columns: 150px 110px 90px 150px 1fr; }
+  .q-sub.proof { grid-template-columns: 180px 1fr; }
+  .q-sub .span-all { grid-column: 1 / -1; }
+  .q-tools { display: flex; gap: 4px; align-items: center; padding-bottom: 2px; }
+  .conn-box {
+    background: #f8fafc;
+    border: 1px dashed var(--bd);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    display: grid;
+    grid-template-columns: 1fr 180px auto auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .action-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, .96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--bd);
+    padding: 10px 18px;
+    z-index: 45;
+  }
+  .action-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .diff-summary { font-size: 12.5px; color: var(--slate); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  pre.code-view {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    overflow: auto;
+    max-height: 360px;
+    margin: 8px 0 0;
+    line-height: 1.5;
+  }
+  details summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--slate);
+    user-select: none;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    width: min(860px, 100%);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, .3);
+  }
+  .modal-hdr {
+    padding: 12px 16px;
+    background: var(--navy);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-body { padding: 14px 16px; overflow: auto; }
+  .toast {
+    position: fixed;
+    top: 70px;
+    right: 18px;
+    background: var(--navy);
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    z-index: 70;
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .helper { font-size: 11.5px; color: var(--muted); }
+  .preset-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 980px) {
+    .grid-4, .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .q-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .q-top .ans-col, .q-top .q-tools { grid-column: 1 / -1; }
+    .q-sub.choice, .q-sub.fill, .q-sub.proof { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .conn-box { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .grid-4, .grid-3, .grid-2, .kpi-strip, .q-sub.choice, .q-sub.fill, .q-sub.proof { grid-template-columns: 1fr; }
+  }
+
+  /* === 獨立 Google 登入驗證與任務選單樣式 === */
+  .auth-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, .12);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, .2);
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .auth-chip.ok { background: rgba(16, 185, 129, .2); border-color: rgba(110, 231, 183, .5); color: #d1fae5; }
+  .auth-chip.warn { background: rgba(245, 158, 11, .22); border-color: rgba(252, 211, 77, .5); color: #fef3c7; }
+  .login-gate {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 55%, #134e4a 100%);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 90;
+    padding: 20px;
+  }
+  .login-gate.open { display: flex; }
+  .login-card {
+    background: #ffffff;
+    color: var(--navy);
+    border-radius: 16px;
+    padding: 28px 26px 24px;
+    width: min(440px, 100%);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+    text-align: center;
+  }
+  .login-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: var(--teal-soft);
+    color: var(--teal);
+    border: 1px solid var(--teal-bd);
+    margin-bottom: 10px;
+  }
+  .login-card h2 { margin: 0 0 6px; font-size: 20px; }
+  .login-card p { margin: 0 0 18px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+  .gsi-wrap {
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+    margin-bottom: 12px;
+  }
+  .login-err {
+    display: none;
+    margin: 0 0 14px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--red-bg);
+    border: 1px solid var(--red-bd);
+    color: var(--red-fg);
+    font-size: 12.5px;
+    text-align: left;
+  }
+  .login-err.show { display: block; }
+  .login-divider {
+    border: none;
+    border-top: 1px solid var(--bd-soft);
+    margin: 14px 0 12px;
+  }
+  .conn-box-v2 {
+    background: #f8fafc;
+    border: 1px dashed var(--bd);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+    display: grid;
+    gap: 10px;
+  }
+  .conn-row-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .conn-row-bot {
+    display: grid;
+    grid-template-columns: 220px 1fr auto auto;
+    gap: 8px;
+    align-items: end;
+  }
+  @media (max-width: 900px) {
+    .conn-row-top, .conn-row-bot { grid-template-columns: 1fr; }
+  }
+
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<!-- 獨立教師 Google 登入驗證遮罩（僅在已設定 Google Client ID 且尚未登入時啟用） -->
+<div class="login-gate" id="loginGate" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="login-card">
+    <span class="login-badge">教師專用 · 獨立閱卷後台</span>
+    <h2 id="loginTitle">請使用授權教師 Google 帳號登入</h2>
+    <p>此頁面與學生查成績系統完全獨立，內含標準答案與重跑觸發權限；後端會核對 Google 登入憑證與教師白名單，學生帳號無法存取。</p>
+    <div class="login-err" id="loginErr"></div>
+    <div class="gsi-wrap" id="gsiBtnWrap">
+      <span class="helper">正在載入 Google 登入按鈕…</span>
+    </div>
+    <hr class="login-divider">
+    <button type="button" class="btn btn-sm" id="btnUseOffline">暫時以本機離線模式檢視／匯入 JSON</button>
+  </div>
+</div>
+
+
+<header>
+  <div class="hdr-inner">
+    <div class="hdr-title">
+      <h1>AI 閱卷設定檢視與修正（Stage 0）</h1>
+      <p>獨立教師閱卷設定頁（與學生查成績網頁完全分開，僅透過 Google Drive 交換閱卷結果）</p>
+    </div>
+    <div class="hdr-actions">
+      <span class="auth-chip warn" id="authChip">本機離線模式</span>
+      <button type="button" class="btn btn-ghost-dark btn-sm" id="btnHeaderAuth">Google 登入</button>
+      <button type="button" class="btn btn-ghost-dark btn-sm" id="btnPreviewBlind">Stage 1 盲讀預覽</button>
+      <button type="button" class="btn btn-ghost-dark btn-sm" id="btnImport">匯入 JSON</button>
+      <button type="button" class="btn btn-ghost-dark btn-sm" id="btnExport">下載 JSON</button>
+      <input type="file" id="fileImport" accept=".json,application/json" style="display:none;">
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- Drive / GAS 連線設定（可展開/收合） -->
+  <div class="card" style="padding: 12px 16px;">
+    <details id="connDetails">
+      <summary>Google 驗證與獨立閱卷 GAS 連線設定（本機離線測試可略過）</summary>
+      <div class="conn-box-v2">
+        <div class="conn-row-top">
+          <label class="fld">Google OAuth 用戶端 ID（獨立閱卷用）
+            <input type="text" id="clientId" class="mono" placeholder="xxxxxxxxxxxx-xxxx.apps.googleusercontent.com">
+          </label>
+          <label class="fld">獨立閱卷 GAS Web App URL（/exec）
+            <input type="url" id="gasUrl" class="mono" placeholder="https://script.google.com/macros/s/XXXX/exec">
+          </label>
+          <button type="button" class="btn btn-navy" id="btnSaveConn">記住並套用</button>
+        </div>
+        <div class="conn-row-bot">
+          <label class="fld">選擇 Drive 任務（需先登入）
+            <select id="jobSelect">
+              <option value="">（尚未載入任務清單）</option>
+            </select>
+          </label>
+          <label class="fld">任務 ID（資料夾名稱，網址 ?job=... 自動帶入）
+            <input type="text" id="jobId" class="mono" placeholder="unit6_109_20261227">
+          </label>
+          <button type="button" class="btn" id="btnListJobs">更新清單</button>
+          <button type="button" class="btn" id="btnLoadRemote">從 Drive 載入</button>
+        </div>
+      </div>
+      <div class="helper" style="margin-top:6px;">
+        所有讀寫均以 <span class="mono">POST</span>（<span class="mono">Content-Type: text/plain;charset=utf-8</span>）將 Google ID Token 放在請求內容裡送出，不會出現在網址列，並避開 GAS CORS 預檢；可改寫程式碼頂端 <span class="mono">APP_DEFAULTS</span> 後直接部署至獨立 GitHub Pages。
+      </div>
+    </details>
+  </div>
+
+  <!-- KPI 狀態列 -->
+  <div class="kpi-strip">
+    <div class="kpi dark">
+      <div>
+        <div class="lbl">題目總數</div>
+        <div class="sub" id="kpiBreakdown">選擇 5 · 填充 7 · 證明 1</div>
+      </div>
+      <div class="val" id="kpiCount">13</div>
+    </div>
+    <div class="kpi" id="kpiTotalBox">
+      <div>
+        <div class="lbl">配分加總 / 目標</div>
+        <div class="sub" id="kpiTotalMsg">與目標總分一致</div>
+      </div>
+      <div class="val" id="kpiTotal">100</div>
+    </div>
+    <div class="kpi" id="kpiDiffBox">
+      <div>
+        <div class="lbl">已修改欄位</div>
+        <div class="sub" id="kpiDiffSub">尚未變更</div>
+      </div>
+      <div class="val" id="kpiDiffCnt">0</div>
+    </div>
+    <div class="kpi">
+      <div>
+        <div class="lbl">建議重跑起點</div>
+        <div class="sub" id="kpiStageSub">無需重跑</div>
+      </div>
+      <div class="val" id="kpiStage" style="font-size:18px; color:var(--teal);">—</div>
+    </div>
+  </div>
+
+  <!-- 驗證警告列 -->
+  <div id="validationBanner" class="banner banner-amber" style="display:none;"></div>
+
+  <!-- 基本資料與預設模式 -->
+  <div class="card">
+    <div class="card-hdr">
+      <h2>考卷資訊與閱卷預設模式</h2>
+      <div class="preset-bar">
+        <span class="helper">套用預設範本：</span>
+        <button type="button" class="btn btn-sm" data-preset="longteng">龍騰白卷標準</button>
+        <button type="button" class="btn btn-sm" data-preset="midterm">段考混合卷</button>
+        <button type="button" class="btn btn-sm" data-preset="quiz">純填充小考</button>
+        <button type="button" class="btn btn-sm" id="btnSaveMyPreset">存為我的預設</button>
+        <button type="button" class="btn btn-sm" id="btnLoadMyPreset" style="display:none;">載入我的預設</button>
+      </div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:10px;">
+      <label class="fld">考試名稱
+        <input type="text" id="metaExamName">
+      </label>
+      <label class="fld">班級
+        <input type="text" id="metaClassName">
+      </label>
+      <label class="fld">每人頁數（改動會重跑 Stage 1）
+        <input type="number" id="metaPages" min="1" max="12" step="1">
+      </label>
+      <label class="fld">目標總分（自動核對加總）
+        <input type="number" id="metaTargetPts" min="1" max="500" step="1">
+      </label>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:10px;">
+      <label class="fld">Stage 0 完成後的預設流程
+        <select id="ruleGradingMode">
+          <option value="auto_then_review">直接開跑，事後可在 HTML 修正重跑</option>
+          <option value="pause_before_grade">先停下來等 HTML 確認，再開始閱卷</option>
+        </select>
+      </label>
+      <label class="fld">多選題預設扣分公式
+        <select id="ruleMultiRule">
+          <option value="gsat_formula">學測比例制 pts×(5-2k)/5</option>
+          <option value="all_or_nothing">全對才給分</option>
+          <option value="custom">自訂錯 0/1/2/3 項給分</option>
+        </select>
+      </label>
+      <label class="fld">僅算式無填入作答格（DRAFT_ONLY）
+        <select id="ruleDraftOnly">
+          <option value="flag_pending">不先決定，標黃底附整題圖待確認</option>
+          <option value="zero_and_flag">先判 0 分，標黃底備查</option>
+        </select>
+      </label>
+      <label class="fld">非選題預設評分取向
+        <select id="ruleRubricStyle">
+          <option value="strict_reasoning">嚴格文字論證導向</option>
+          <option value="balanced">計算與論證並重</option>
+          <option value="result_focused">著重列式與最終結果</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="customMultiWrap" style="display:none; margin-bottom:10px;">
+      <label class="fld" style="max-width:340px;">自訂多選給分陣列（錯 0, 1, 2, 3 項以上，逗號分隔）
+        <input type="text" id="ruleMultiCustom" class="mono" placeholder="10,6,2,0">
+      </label>
+    </div>
+
+    <div class="grid-3">
+      <label class="check-row"><input type="checkbox" id="rulePass2"> Pass 2 對空白／低信心題放大複檢</label>
+      <label class="check-row"><input type="checkbox" id="ruleNearMiss"> Stage 2 啟用近似錯答攔截（標黃底）</label>
+      <label class="check-row"><input type="checkbox" id="ruleAutoRubric"> Stage 3(2) 自動套用 Mark Scheme 直跑全班</label>
+    </div>
+  </div>
+
+  <!-- 題目清單 -->
+  <div class="card">
+    <div class="card-hdr">
+      <h2>各題規格與參考答案 <span class="helper" style="font-weight:400;">（點改後右側自動標黃，並計算最便宜的重跑起點）</span></h2>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" id="btnAddChoice">＋ 選擇題</button>
+        <button type="button" class="btn btn-sm" id="btnAddFill">＋ 填充題</button>
+        <button type="button" class="btn btn-sm" id="btnAddProof">＋ 計算證明題</button>
+      </div>
+    </div>
+    <div id="questionList"></div>
+  </div>
+
+  <!-- 原始 JSON 檢視 -->
+  <div class="card">
+    <details id="rawJsonDetails">
+      <summary>檢視 / 複製產生的原始 exam_config.json</summary>
+      <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" id="btnCopyJson">複製完整 JSON</button>
+        <button type="button" class="btn btn-sm" id="btnCopyDiff">複製變更摘要</button>
+        <button type="button" class="btn btn-sm btn-danger" id="btnReset">還原初始內容</button>
+      </div>
+      <pre class="code-view mono" id="rawJsonView"></pre>
+    </details>
+  </div>
+</div>
+
+<!-- 固定底部送出列 -->
+<div class="action-bar">
+  <div class="action-inner">
+    <div class="diff-summary" id="footerSummary">尚未修改任何設定。</div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <label style="font-size:12px; color:var(--slate); display:flex; align-items:center; gap:4px;">
+        重跑階段：
+        <select id="rerunStageOverride" style="padding:5px 8px; font-size:12.5px;">
+          <option value="auto">自動判斷（推薦）</option>
+          <option value="none">只儲存不重跑</option>
+          <option value="stage1">Stage 1（重讀學生卷）</option>
+          <option value="stage2">Stage 2（客觀題重改）</option>
+          <option value="stage3">Stage 3（非選重閱）</option>
+          <option value="stage4">Stage 4（僅重產報表）</option>
+        </select>
+      </label>
+      <button type="button" class="btn btn-teal" id="btnSubmit">送出修正並觸發重跑</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stage 1 盲讀預覽視窗 -->
+<div class="modal-backdrop" id="blindModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <strong>Stage 1 盲讀規格預覽（已自動隱藏所有 ans 與 ans_summary）</strong>
+      <button type="button" class="btn btn-ghost-dark btn-sm" id="btnCloseBlind">關閉</button>
+    </div>
+    <div class="modal-body">
+      <p class="helper" style="margin-top:0;">
+        以下 JSON 就是程式實際傳給 Stage 1 辨識原圖的「答案格式規格」。所有具體正解都已剝離，避免視覺 AI 產生確認偏誤、把錯答腦補成正解；正解會在 Stage 2／3 才放回比對。
+      </p>
+      <pre class="code-view mono" id="blindJsonView" style="max-height:60vh;"></pre>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// === 預設範本資料（單元 6 圓方程式 109 班） ===
+const INITIAL_CONFIG = {
+  "schema_version": "1.0",
+  "exam_meta": {
+    "exam_name": "龍騰白卷R7_單元6_圓方程式",
+    "class_name": "109班",
+    "pages_per_student": 2,
+    "target_total_points": 100,
+    "preset_name": "龍騰白卷標準"
+  },
+  "default_rules": {
+    "grading_mode": "auto_then_review",
+    "multi_choice_rule": "gsat_formula",
+    "multi_choice_custom": [
+      10,
+      6,
+      2,
+      0
+    ],
+    "draft_only_policy": "flag_pending",
+    "near_miss_check": true,
+    "auto_approve_rubric": true,
+    "default_rubric_style": "strict_reasoning",
+    "pass2_blank_recheck": true
+  },
+  "questions": [
+    {
+      "id": "單選1",
+      "track": "choice",
+      "choice_kind": "single",
+      "domain": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "pts": 7,
+      "ans": "3",
+      "page": 1,
+      "rule_override": "",
+      "format_note": ""
+    },
+    {
+      "id": "單選2",
+      "track": "choice",
+      "choice_kind": "single",
+      "domain": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "pts": 7,
+      "ans": "5",
+      "page": 1,
+      "rule_override": "",
+      "format_note": ""
+    },
+    {
+      "id": "多選1",
+      "track": "choice",
+      "choice_kind": "multi",
+      "domain": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "pts": 10,
+      "ans": "2345",
+      "page": 1,
+      "rule_override": "",
+      "format_note": ""
+    },
+    {
+      "id": "多選2",
+      "track": "choice",
+      "choice_kind": "multi",
+      "domain": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "pts": 10,
+      "ans": "235",
+      "page": 1,
+      "rule_override": "",
+      "format_note": ""
+    },
+    {
+      "id": "填充1",
+      "track": "fill",
+      "expected_type": "integer",
+      "vars": [],
+      "expected_count": 1,
+      "pts": 7,
+      "ans": "18",
+      "page": 1,
+      "equivalence": "exact_value",
+      "format_note": "須取最小整數；寫 10√3 不給分但標註近似錯答"
+    },
+    {
+      "id": "填充2",
+      "track": "fill",
+      "expected_type": "equation",
+      "vars": [
+        "x",
+        "y"
+      ],
+      "expected_count": 1,
+      "pts": 7,
+      "ans": "(x-3)^2+(y-2)^2=50",
+      "page": 2,
+      "equivalence": "implicit_curve",
+      "format_note": "標準式、一般式或常數移右皆等價"
+    },
+    {
+      "id": "填充3",
+      "track": "fill",
+      "expected_type": "equation",
+      "vars": [
+        "x",
+        "y"
+      ],
+      "expected_count": 1,
+      "pts": 7,
+      "ans": "(x+1)^2+y^2=5",
+      "page": 2,
+      "equivalence": "implicit_curve",
+      "format_note": "標準式或一般式皆等價"
+    },
+    {
+      "id": "填充4",
+      "track": "fill",
+      "expected_type": "number",
+      "vars": [],
+      "expected_count": 1,
+      "pts": 7,
+      "ans": "-1",
+      "page": 2,
+      "equivalence": "exact_value",
+      "format_note": "單一實數 a 值"
+    },
+    {
+      "id": "填充5",
+      "track": "fill",
+      "expected_type": "equation",
+      "vars": [
+        "x",
+        "y"
+      ],
+      "expected_count": 1,
+      "pts": 7,
+      "ans": "(x-1)(x+3)+(y-1)(y-5)=0",
+      "page": 2,
+      "equivalence": "implicit_curve",
+      "format_note": "直徑式、標準式或一般式皆等價"
+    },
+    {
+      "id": "填充6",
+      "track": "fill",
+      "expected_type": "inequality",
+      "vars": [
+        "d"
+      ],
+      "expected_count": 1,
+      "pts": 7,
+      "ans": "-25/4<d<0",
+      "page": 2,
+      "equivalence": "interval_equal",
+      "format_note": "嚴格不等號；-6.25<d<0 或 0>d>-25/4 皆等價"
+    },
+    {
+      "id": "填充7",
+      "track": "fill",
+      "expected_type": "equation_set",
+      "vars": [
+        "x",
+        "y"
+      ],
+      "expected_count": 2,
+      "pts": 7,
+      "ans": "(x-1)^2+(y+1)^2=1 或 (x-5)^2+(y+5)^2=25",
+      "page": 2,
+      "equivalence": "implicit_curve_set",
+      "format_note": "須寫齊兩圓，順序不限，標準式或一般式皆可"
+    },
+    {
+      "id": "素養1",
+      "track": "choice",
+      "choice_kind": "single",
+      "domain": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "pts": 7,
+      "ans": "E",
+      "page": 2,
+      "rule_override": "",
+      "format_note": "留意學生於題下標註 A:E"
+    },
+    {
+      "id": "素養2",
+      "track": "proof",
+      "pts": 10,
+      "page": 2,
+      "rubric_style": "strict_reasoning",
+      "ans_summary": "可以推得。連心線長 AB = √((10-2)^2+(11-5)^2) = 10 = 3 + 7，兩圓外切恰交唯一一點，以內分點或根軸聯立求得震央坐標 (22/5, 34/5) 或 (4.4, 6.8)。",
+      "custom_note": "強調文字論證：略距離公式代入扣 1 分；缺外切唯一交點論述扣 1~2 分；純算式無說明本階段 0 分。"
+    }
+  ]
+};
+
+const PRESETS = {
+  longteng: {
+    label: "龍騰白卷標準",
+    target_total_points: 100,
+    pages_per_student: 2,
+    default_rules: {
+      grading_mode: "auto_then_review",
+      multi_choice_rule: "gsat_formula",
+      multi_choice_custom: [10, 6, 2, 0],
+      draft_only_policy: "flag_pending",
+      near_miss_check: true,
+      auto_approve_rubric: true,
+      default_rubric_style: "strict_reasoning",
+      pass2_blank_recheck: true
+    }
+  },
+  midterm: {
+    label: "段考混合卷",
+    target_total_points: 100,
+    pages_per_student: 4,
+    default_rules: {
+      grading_mode: "pause_before_grade",
+      multi_choice_rule: "gsat_formula",
+      multi_choice_custom: [8, 4.8, 1.6, 0],
+      draft_only_policy: "zero_and_flag",
+      near_miss_check: true,
+      auto_approve_rubric: false,
+      default_rubric_style: "strict_reasoning",
+      pass2_blank_recheck: true
+    }
+  },
+  quiz: {
+    label: "純填充小考",
+    target_total_points: 100,
+    pages_per_student: 1,
+    default_rules: {
+      grading_mode: "auto_then_review",
+      multi_choice_rule: "all_or_nothing",
+      multi_choice_custom: [10, 0, 0, 0],
+      draft_only_policy: "flag_pending",
+      near_miss_check: true,
+      auto_approve_rubric: true,
+      default_rubric_style: "result_focused",
+      pass2_blank_recheck: true
+    }
+  }
+};
+
+const STAGE_LABEL = {
+  none: { short: "—", desc: "無需重跑" },
+  stage1: { short: "Stage 1", desc: "重讀原圖＋後續重算" },
+  stage2: { short: "Stage 2", desc: "免重讀圖，重改客觀題與報表" },
+  stage3: { short: "Stage 3", desc: "免重讀圖，重閱非選與報表" },
+  stage4: { short: "Stage 4", desc: "僅重產統計報表" }
+};
+const STAGE_RANK = { none: 0, stage4: 1, stage3: 2, stage2: 3, stage1: 4 };
+
+
+// === 部署設定（上線至獨立 GitHub Pages 前填入以下兩項即可；留空則可用介面填入或離線測試） ===
+// === 這裡填的兩樣資訊勿外流，複製給 AI 看時記得先刪除 ===
+const APP_DEFAULTS = {
+  googleClientId: "35989728434-2c9q62e65p6njf70s3sq6m7et9gtb5m3.apps.googleusercontent.com", // 例：1234567890-abcdef.apps.googleusercontent.com
+  gasUrl: "https://script.google.com/macros/s/AKfycbwjenxVz5Kl2YDCawG4uHIVV5sIzuwewkp18crwG1tHm_kWDz-qMTMFFhRY3wALMJaAqw/exec"  // 獨立閱卷 GAS 專案的 Web App /exec 網址（勿與學生查成績 GAS 共用）
+};
+
+const SESSION_TOKEN_KEY = "grading_editor_id_token";
+let idToken = "";
+let currentUser = null;
+let offlineBypass = false;
+let gisInitializedFor = "";
+let gsiRetryTimer = null;
+
+function parseJwtPayload(token) {
+  try {
+    const part = String(token || "").split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob(b64 + pad);
+    const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
+function isTokenAlive(token) {
+  const payload = parseJwtPayload(token);
+  if (!payload || !payload.exp) return false;
+  return (Number(payload.exp) * 1000) > (Date.now() + 15000);
+}
+
+function getActiveClientId() {
+  return ($("clientId").value || "").trim() || APP_DEFAULTS.googleClientId.trim();
+}
+
+function getActiveGasUrl() {
+  return ($("gasUrl").value || "").trim() || APP_DEFAULTS.gasUrl.trim();
+}
+
+function updateAuthUI() {
+  const chip = $("authChip");
+  const btn = $("btnHeaderAuth");
+  const cid = getActiveClientId();
+
+  if (idToken && currentUser && isTokenAlive(idToken)) {
+    chip.className = "auth-chip ok";
+    chip.textContent = currentUser.email || currentUser.name || "已登入";
+    chip.title = `已驗證教師：${currentUser.email || ""}`;
+    btn.textContent = "登出";
+    $("loginGate").classList.remove("open");
+    return;
+  }
+
+  chip.className = "auth-chip warn";
+  if (cid && !offlineBypass) {
+    chip.textContent = "尚未登入";
+    btn.textContent = "Google 登入";
+  } else if (cid && offlineBypass) {
+    chip.textContent = "離線模式（未登入）";
+    btn.textContent = "Google 登入";
+  } else {
+    chip.textContent = "本機離線模式";
+    btn.textContent = "設定驗證";
+  }
+}
+
+function showLoginError(msg) {
+  const el = $("loginErr");
+  if (!msg) {
+    el.textContent = "";
+    el.classList.remove("show");
+    return;
+  }
+  el.textContent = msg;
+  el.classList.add("show");
+}
+
+function clearAuthSession(openGate, errMsg) {
+  idToken = "";
+  currentUser = null;
+  sessionStorage.removeItem(SESSION_TOKEN_KEY);
+  try {
+    if (window.google && google.accounts && google.accounts.id) {
+      google.accounts.id.disableAutoSelect();
+    }
+  } catch {}
+  updateAuthUI();
+  if (openGate && getActiveClientId()) {
+    offlineBypass = false;
+    showLoginError(errMsg || "");
+    $("loginGate").classList.add("open");
+    initGoogleSignIn();
+  }
+}
+
+function onGoogleCredential(resp) {
+  const tok = resp && resp.credential ? resp.credential : "";
+  const payload = parseJwtPayload(tok);
+  if (!tok || !payload) {
+    showLoginError("無法讀取 Google 登入憑證，請再試一次。");
+    return;
+  }
+  idToken = tok;
+  currentUser = {
+    email: payload.email || "",
+    name: payload.name || ""
+  };
+  offlineBypass = false;
+  sessionStorage.setItem(SESSION_TOKEN_KEY, tok);
+  showLoginError("");
+  updateAuthUI();
+  toast(`已登入：${currentUser.email}`);
+
+  if (getActiveGasUrl()) {
+    const jid = $("jobId").value.trim();
+    listRemoteJobs(true).then(() => {
+      if (jid) loadRemoteConfig();
+    });
+  }
+}
+
+function renderGsiButton() {
+  const wrap = $("gsiBtnWrap");
+  if (!wrap || !window.google || !google.accounts || !google.accounts.id) return;
+  wrap.innerHTML = "";
+  google.accounts.id.renderButton(wrap, {
+    theme: "outline",
+    size: "large",
+    text: "signin_with",
+    shape: "rectangular",
+    locale: "zh_TW",
+    width: 280
+  });
+}
+
+function initGoogleSignIn() {
+  const cid = getActiveClientId();
+  if (!cid) return;
+  if (!window.google || !google.accounts || !google.accounts.id) {
+    clearTimeout(gsiRetryTimer);
+    gsiRetryTimer = setTimeout(initGoogleSignIn, 300);
+    return;
+  }
+  if (gisInitializedFor !== cid) {
+    google.accounts.id.initialize({
+      client_id: cid,
+      callback: onGoogleCredential,
+      auto_select: false
+    });
+    gisInitializedFor = cid;
+  }
+  renderGsiButton();
+}
+
+async function callGradingApi(bodyObj) {
+  const url = getActiveGasUrl();
+  if (!url) throw new Error("尚未設定獨立閱卷 GAS URL");
+  if (!idToken || !isTokenAlive(idToken)) {
+    clearAuthSession(true, "Google 登入已過期或尚未登入，請重新登入後再試。");
+    throw new Error("需要重新登入 Google 帳號");
+  }
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({}, bodyObj, { idToken }))
+  });
+  let data = null;
+  try {
+    data = await resp.json();
+  } catch {
+    throw new Error(`後端回應異常（HTTP ${resp.status}），請確認 GAS 部署網址與存取權限。`);
+  }
+  if (!data || !data.ok) {
+    const code = data && data.code ? data.code : "";
+    if (code === "TOKEN_EXPIRED" || code === "TOKEN_INVALID" || code === "MISSING_TOKEN") {
+      clearAuthSession(true, data.error || "登入憑證已失效，請重新登入。");
+    } else if (code === "UNAUTHORIZED") {
+      clearAuthSession(true, data.error || "此 Google 帳號不在閱卷教師白名單內。");
+    }
+    throw new Error((data && data.error) || "後端拒絕請求");
+  }
+  return data;
+}
+
+const $ = id => document.getElementById(id);
+const deepClone = obj => JSON.parse(JSON.stringify(obj));
+
+let baseline = deepClone(INITIAL_CONFIG);
+let state = deepClone(INITIAL_CONFIG);
+
+function esc(v) {
+  return String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+// === 初始化 URL 參數與 localStorage 連線設定 ===
+function initConn() {
+  const params = new URLSearchParams(location.search);
+  $("clientId").value = APP_DEFAULTS.googleClientId || localStorage.getItem("grading_client_id") || "";
+  $("gasUrl").value = params.get("gas") || APP_DEFAULTS.gasUrl || localStorage.getItem("grading_gas_url") || "";
+  $("jobId").value = params.get("job") || localStorage.getItem("grading_job_id") || "";
+
+  if (localStorage.getItem("grading_my_preset")) {
+    $("btnLoadMyPreset").style.display = "inline-flex";
+  }
+
+  const cachedTok = sessionStorage.getItem(SESSION_TOKEN_KEY) || "";
+  if (cachedTok && isTokenAlive(cachedTok)) {
+    const payload = parseJwtPayload(cachedTok);
+    if (payload) {
+      idToken = cachedTok;
+      currentUser = { email: payload.email || "", name: payload.name || "" };
+    }
+  } else if (cachedTok) {
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+  }
+
+  const cid = getActiveClientId();
+  if (cid) {
+    initGoogleSignIn();
+    if (!idToken) {
+      $("loginGate").classList.add("open");
+    } else if (getActiveGasUrl()) {
+      $("connDetails").open = !!params.get("job");
+      listRemoteJobs(true).then(() => {
+        if (params.get("job")) loadRemoteConfig();
+      });
+    }
+  } else {
+    $("connDetails").open = true;
+  }
+  updateAuthUI();
+}
+
+// === 剝離正解後的 Stage 1 盲讀 JSON ===
+function buildBlindConfig(cfg) {
+  return {
+    exam_meta: {
+      exam_name: cfg.exam_meta.exam_name,
+      class_name: cfg.exam_meta.class_name,
+      pages_per_student: cfg.exam_meta.pages_per_student
+    },
+    stage1_rules: {
+      draft_only_policy: cfg.default_rules.draft_only_policy,
+      pass2_blank_recheck: cfg.default_rules.pass2_blank_recheck
+    },
+    questions: cfg.questions.map(q => {
+      if (q.track === "choice") {
+        return { id: q.id, track: "choice", choice_kind: q.choice_kind, domain: q.domain, page: q.page };
+      }
+      if (q.track === "fill") {
+        return {
+          id: q.id, track: "fill", expected_type: q.expected_type,
+          vars: q.vars || [], expected_count: q.expected_count || 1, page: q.page
+        };
+      }
+      return { id: q.id, track: "proof", page: q.page };
+    })
+  };
+}
+
+// === 差異偵測與最省額度重跑階段推薦 ===
+function computeDiff(base, cur) {
+  const changes = [];
+  let maxStage = "none";
+  const bump = s => { if (STAGE_RANK[s] > STAGE_RANK[maxStage]) maxStage = s; };
+
+  if (base.exam_meta.exam_name !== cur.exam_meta.exam_name ||
+      base.exam_meta.class_name !== cur.exam_meta.class_name) {
+    changes.push("基本資訊（名稱／班級）");
+    bump("stage4");
+  }
+  if (Number(base.exam_meta.pages_per_student) !== Number(cur.exam_meta.pages_per_student)) {
+    changes.push(`每人頁數 ${base.exam_meta.pages_per_student} → ${cur.exam_meta.pages_per_student}`);
+    bump("stage1");
+  }
+  const br = base.default_rules, cr = cur.default_rules;
+  if (br.draft_only_policy !== cr.draft_only_policy || br.pass2_blank_recheck !== cr.pass2_blank_recheck) {
+    changes.push("Stage 1 辨識／DRAFT_ONLY 策略");
+    bump("stage1");
+  }
+  if (br.multi_choice_rule !== cr.multi_choice_rule ||
+      JSON.stringify(br.multi_choice_custom) !== JSON.stringify(cr.multi_choice_custom) ||
+      br.near_miss_check !== cr.near_miss_check) {
+    changes.push("客觀題預設扣分／近似攔截規則");
+    bump("stage2");
+  }
+  if (br.default_rubric_style !== cr.default_rubric_style || br.auto_approve_rubric !== cr.auto_approve_rubric) {
+    changes.push("非選題預設評分規準");
+    bump("stage3");
+  }
+
+  const changedQIdx = new Set();
+  if (base.questions.length !== cur.questions.length) {
+    changes.push(`題數 ${base.questions.length} → ${cur.questions.length}`);
+    bump("stage1");
+  }
+  cur.questions.forEach((q, idx) => {
+    const bq = base.questions[idx];
+    if (!bq) { changedQIdx.add(idx); return; }
+    if (JSON.stringify(bq) === JSON.stringify(q)) return;
+    changedQIdx.add(idx);
+    const label = q.id || `第${idx + 1}題`;
+    const s1Keys = ["id", "track", "choice_kind", "domain", "expected_type", "vars", "expected_count", "page"];
+    if (s1Keys.some(k => JSON.stringify(bq[k]) !== JSON.stringify(q[k]))) {
+      changes.push(`${label}：題型／規格變更`);
+      bump("stage1");
+    } else if (q.track === "proof") {
+      changes.push(`${label}：非選配分／規準變更`);
+      bump("stage3");
+    } else {
+      changes.push(`${label}：配分／答案／等價條件變更`);
+      bump("stage2");
+    }
+  });
+
+  return { changes, recommendedStage: maxStage, changedQIdx };
+}
+
+// === 即時檢查（總分、重複題號、空答案） ===
+function validateConfig(cfg) {
+  const issues = [];
+  const total = cfg.questions.reduce((s, q) => s + (Number(q.pts) || 0), 0);
+  const target = Number(cfg.exam_meta.target_total_points) || 100;
+  if (Math.abs(total - target) > 0.001) {
+    issues.push({ level: "err", msg: `配分加總為 ${total} 分，與目標總分 ${target} 分相差 ${(total - target > 0 ? "+" : "")}${Number((total - target).toFixed(2))} 分。` });
+  }
+  const seen = new Set();
+  cfg.questions.forEach((q, i) => {
+    const name = (q.id || "").trim();
+    if (!name) issues.push({ level: "err", msg: `第 ${i + 1} 題缺少題號名稱。` });
+    else if (seen.has(name)) issues.push({ level: "err", msg: `題號「${name}」重複，請修改避免報表欄位衝突。` });
+    seen.add(name);
+    if (q.track !== "proof" && !(q.ans || "").trim()) {
+      issues.push({ level: "warn", msg: `「${name || `第${i + 1}題`}」尚未填寫參考答案。` });
+    }
+    if (q.track === "choice" && q.choice_kind === "single" && q.ans && q.domain && !q.domain.includes(String(q.ans).trim().toUpperCase()) && !q.domain.includes(String(q.ans).trim())) {
+      issues.push({ level: "warn", msg: `「${name}」單選正解「${q.ans}」不在值域 [${q.domain.join(",")}] 內。` });
+    }
+  });
+  return { total, target, issues };
+}
+
+// === 渲染控制 ===
+function renderMetaAndRules() {
+  $("metaExamName").value = state.exam_meta.exam_name;
+  $("metaClassName").value = state.exam_meta.class_name;
+  $("metaPages").value = state.exam_meta.pages_per_student;
+  $("metaTargetPts").value = state.exam_meta.target_total_points;
+
+  $("ruleGradingMode").value = state.default_rules.grading_mode;
+  $("ruleMultiRule").value = state.default_rules.multi_choice_rule;
+  $("ruleMultiCustom").value = (state.default_rules.multi_choice_custom || [10, 6, 2, 0]).join(",");
+  $("customMultiWrap").style.display = state.default_rules.multi_choice_rule === "custom" ? "block" : "none";
+  $("ruleDraftOnly").value = state.default_rules.draft_only_policy;
+  $("ruleRubricStyle").value = state.default_rules.default_rubric_style;
+  $("rulePass2").checked = !!state.default_rules.pass2_blank_recheck;
+  $("ruleNearMiss").checked = !!state.default_rules.near_miss_check;
+  $("ruleAutoRubric").checked = !!state.default_rules.auto_approve_rubric;
+}
+
+function renderQuestions() {
+  const { changedQIdx } = computeDiff(baseline, state);
+  const wrap = $("questionList");
+  wrap.innerHTML = state.questions.map((q, idx) => {
+    const badge = q.track === "choice"
+      ? `<span class="pill pill-choice">選擇</span>`
+      : q.track === "fill"
+        ? `<span class="pill pill-fill">填充</span>`
+        : `<span class="pill pill-proof">證明</span>`;
+    const changedTag = changedQIdx.has(idx) ? ` <span class="pill pill-warn">已改</span>` : "";
+
+    let ansField = "";
+    if (q.track === "proof") {
+      ansField = `<label class="fld ans-col">參考解答摘要 ${changedTag}
+        <input type="text" data-idx="${idx}" data-field="ans_summary" value="${esc(q.ans_summary || "")}" placeholder="重點結論與建議解法">
+      </label>`;
+    } else {
+      ansField = `<label class="fld ans-col">參考答案（Stage 1 會自動隱藏）${changedTag}
+        <input type="text" class="mono" data-idx="${idx}" data-field="ans" value="${esc(q.ans || "")}">
+      </label>`;
+    }
+
+    let subHtml = "";
+    if (q.track === "choice") {
+      subHtml = `
+        <div class="q-sub choice">
+          <label class="fld">選擇類型
+            <select data-idx="${idx}" data-field="choice_kind">
+              <option value="single" ${q.choice_kind === "single" ? "selected" : ""}>單選</option>
+              <option value="multi" ${q.choice_kind === "multi" ? "selected" : ""}>多選</option>
+            </select>
+          </label>
+          <label class="fld">選項值域（逗號分隔）
+            <input type="text" class="mono" data-idx="${idx}" data-field="domain" value="${esc((q.domain || []).join(","))}">
+          </label>
+          <label class="fld">單題扣分覆寫（選填）
+            <select data-idx="${idx}" data-field="rule_override">
+              <option value="" ${!q.rule_override ? "selected" : ""}>沿用全卷預設</option>
+              <option value="gsat_formula" ${q.rule_override === "gsat_formula" ? "selected" : ""}>學測比例制</option>
+              <option value="all_or_nothing" ${q.rule_override === "all_or_nothing" ? "selected" : ""}>全對才給分</option>
+            </select>
+          </label>
+          <label class="fld">辨識 / 批改備註
+            <input type="text" data-idx="${idx}" data-field="format_note" value="${esc(q.format_note || "")}" placeholder="例如：留意學生寫 A:E">
+          </label>
+        </div>`;
+    } else if (q.track === "fill") {
+      subHtml = `
+        <div class="q-sub fill">
+          <label class="fld">預期答案型態
+            <select data-idx="${idx}" data-field="expected_type">
+              <option value="integer" ${q.expected_type === "integer" ? "selected" : ""}>整數 integer</option>
+              <option value="number" ${q.expected_type === "number" ? "selected" : ""}>實數/根式 number</option>
+              <option value="equation" ${q.expected_type === "equation" ? "selected" : ""}>單一方程式 equation</option>
+              <option value="equation_set" ${q.expected_type === "equation_set" ? "selected" : ""}>多重方程式 set</option>
+              <option value="inequality" ${q.expected_type === "inequality" ? "selected" : ""}>不等式 inequality</option>
+              <option value="tuple" ${q.expected_type === "tuple" ? "selected" : ""}>數對/坐標 tuple</option>
+              <option value="text" ${q.expected_type === "text" ? "selected" : ""}>文字 text</option>
+            </select>
+          </label>
+          <label class="fld">預期變數
+            <input type="text" class="mono" data-idx="${idx}" data-field="vars" value="${esc((q.vars || []).join(","))}" placeholder="x,y">
+          </label>
+          <label class="fld">預期解數
+            <input type="number" min="1" max="10" data-idx="${idx}" data-field="expected_count" value="${esc(q.expected_count || 1)}">
+          </label>
+          <label class="fld">等價驗證方式
+            <select data-idx="${idx}" data-field="equivalence">
+              <option value="exact_value" ${q.equivalence === "exact_value" ? "selected" : ""}>數值等價 (SymPy)</option>
+              <option value="implicit_curve" ${q.equivalence === "implicit_curve" ? "selected" : ""}>方程式等價</option>
+              <option value="implicit_curve_set" ${q.equivalence === "implicit_curve_set" ? "selected" : ""}>方程式集合等價</option>
+              <option value="interval_equal" ${q.equivalence === "interval_equal" ? "selected" : ""}>不等式區間相等</option>
+              <option value="llm_fallback" ${q.equivalence === "llm_fallback" ? "selected" : ""}>直接交由 AI 驗算</option>
+            </select>
+          </label>
+          <label class="fld">格式與給分備註
+            <input type="text" data-idx="${idx}" data-field="format_note" value="${esc(q.format_note || "")}" placeholder="例：寫一般式亦可、須取整數">
+          </label>
+        </div>`;
+    } else {
+      subHtml = `
+        <div class="q-sub proof">
+          <label class="fld">本題評分規準取向
+            <select data-idx="${idx}" data-field="rubric_style">
+              <option value="strict_reasoning" ${q.rubric_style === "strict_reasoning" ? "selected" : ""}>嚴格文字論證導向</option>
+              <option value="balanced" ${q.rubric_style === "balanced" ? "selected" : ""}>計算與論證並重</option>
+              <option value="result_focused" ${q.rubric_style === "result_focused" ? "selected" : ""}>著重列式與最終結果</option>
+            </select>
+          </label>
+          <label class="fld">老師額外扣分／補充指示
+            <input type="text" data-idx="${idx}" data-field="custom_note" value="${esc(q.custom_note || "")}" placeholder="例：未寫單位扣 1 分、略公式代入扣 1 分">
+          </label>
+        </div>`;
+    }
+
+    return `
+      <div class="q-card track-${q.track} ${changedQIdx.has(idx) ? "is-changed" : ""}" data-qidx="${idx}">
+        <div class="q-top">
+          <label class="fld">題號 ${badge}
+            <input type="text" data-idx="${idx}" data-field="id" value="${esc(q.id)}">
+          </label>
+          <label class="fld">軌道分類
+            <select data-idx="${idx}" data-field="track">
+              <option value="choice" ${q.track === "choice" ? "selected" : ""}>選擇 choice</option>
+              <option value="fill" ${q.track === "fill" ? "selected" : ""}>填充 fill</option>
+              <option value="proof" ${q.track === "proof" ? "selected" : ""}>證明 proof</option>
+            </select>
+          </label>
+          <label class="fld">配分
+            <input type="number" min="0" max="100" step="0.5" data-idx="${idx}" data-field="pts" value="${esc(q.pts)}">
+          </label>
+          <label class="fld">頁碼
+            <input type="number" min="1" max="12" data-idx="${idx}" data-field="page" value="${esc(q.page || 1)}">
+          </label>
+          ${ansField}
+          <div class="q-tools">
+            <button type="button" class="btn btn-sm" title="上移" data-act="up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" class="btn btn-sm" title="下移" data-act="down" data-idx="${idx}" ${idx === state.questions.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" class="btn btn-sm btn-danger" title="刪除" data-act="del" data-idx="${idx}">刪</button>
+          </div>
+        </div>
+        ${subHtml}
+      </div>`;
+  }).join("");
+}
+
+function updateStatsAndViews() {
+  const { total, target, issues } = validateConfig(state);
+  const { changes, recommendedStage } = computeDiff(baseline, state);
+  const cntC = state.questions.filter(q => q.track === "choice").length;
+  const cntF = state.questions.filter(q => q.track === "fill").length;
+  const cntP = state.questions.filter(q => q.track === "proof").length;
+
+  $("kpiCount").textContent = state.questions.length;
+  $("kpiBreakdown").textContent = `選擇 ${cntC} · 填充 ${cntF} · 證明 ${cntP}`;
+  $("kpiTotal").textContent = Number.isInteger(total) ? total : total.toFixed(1);
+
+  const hasErr = Math.abs(total - target) > 0.001;
+  $("kpiTotalBox").classList.toggle("err", hasErr);
+  $("kpiTotalMsg").textContent = hasErr ? `目標 ${target} 分（請修正）` : `與目標 ${target} 分一致`;
+
+  $("kpiDiffCnt").textContent = changes.length;
+  $("kpiDiffBox").classList.toggle("warn", changes.length > 0);
+  $("kpiDiffSub").textContent = changes.length ? changes.slice(0, 2).join("、") + (changes.length > 2 ? "…" : "") : "尚未變更";
+
+  const stInfo = STAGE_LABEL[recommendedStage];
+  $("kpiStage").textContent = stInfo.short;
+  $("kpiStageSub").textContent = stInfo.desc;
+
+  const banner = $("validationBanner");
+  if (issues.length) {
+    const worst = issues.some(x => x.level === "err") ? "banner-red" : "banner-amber";
+    banner.className = `banner ${worst}`;
+    banner.style.display = "flex";
+    banner.innerHTML = `<div><strong>檢查提醒（${issues.length} 項）：</strong>` +
+      issues.map(x => esc(x.msg)).join(" ｜ ") + `</div>`;
+  } else {
+    banner.style.display = "none";
+  }
+
+  $("rawJsonView").textContent = JSON.stringify(state, null, 2);
+
+  const override = $("rerunStageOverride").value;
+  const chosenStage = override === "auto" ? recommendedStage : override;
+  const fSum = $("footerSummary");
+  if (!changes.length && override === "auto") {
+    fSum.innerHTML = `<span class="pill pill-ok">與原設定一致</span> 尚未修改內容；若為初次確認模式，仍可按右側按鈕開始閱卷。`;
+  } else {
+    const labelTxt = STAGE_LABEL[chosenStage].short === "—" ? "不重跑" : STAGE_LABEL[chosenStage].short;
+    fSum.innerHTML = `<span class="pill pill-warn">${changes.length} 項變更</span> 預計觸發：<strong style="color:var(--teal);">${labelTxt}</strong>（${STAGE_LABEL[chosenStage].desc}）`;
+  }
+}
+
+function renderAll() {
+  renderMetaAndRules();
+  renderQuestions();
+  updateStatsAndViews();
+}
+
+// === 事件綁定 ===
+function bindStaticEvents() {
+  const bindVal = (id, fn) => $(id).addEventListener("input", e => { fn(e.target.value); updateStatsAndViews(); });
+  bindVal("metaExamName", v => state.exam_meta.exam_name = v);
+  bindVal("metaClassName", v => state.exam_meta.class_name = v);
+  bindVal("metaPages", v => state.exam_meta.pages_per_student = Math.max(1, parseInt(v, 10) || 1));
+  bindVal("metaTargetPts", v => state.exam_meta.target_total_points = Math.max(1, Number(v) || 100));
+
+  $("ruleGradingMode").addEventListener("change", e => { state.default_rules.grading_mode = e.target.value; updateStatsAndViews(); });
+  $("ruleMultiRule").addEventListener("change", e => {
+    state.default_rules.multi_choice_rule = e.target.value;
+    $("customMultiWrap").style.display = e.target.value === "custom" ? "block" : "none";
+    updateStatsAndViews();
+  });
+  $("ruleMultiCustom").addEventListener("input", e => {
+    state.default_rules.multi_choice_custom = e.target.value.split(",").map(x => Number(x.trim())).filter(x => !isNaN(x));
+    updateStatsAndViews();
+  });
+  $("ruleDraftOnly").addEventListener("change", e => { state.default_rules.draft_only_policy = e.target.value; updateStatsAndViews(); });
+  $("ruleRubricStyle").addEventListener("change", e => { state.default_rules.default_rubric_style = e.target.value; updateStatsAndViews(); });
+  $("rulePass2").addEventListener("change", e => { state.default_rules.pass2_blank_recheck = e.target.checked; updateStatsAndViews(); });
+  $("ruleNearMiss").addEventListener("change", e => { state.default_rules.near_miss_check = e.target.checked; updateStatsAndViews(); });
+  $("ruleAutoRubric").addEventListener("change", e => { state.default_rules.auto_approve_rubric = e.target.checked; updateStatsAndViews(); });
+  $("rerunStageOverride").addEventListener("change", updateStatsAndViews);
+
+  // 預設範本按鈕
+  document.querySelectorAll("[data-preset]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = PRESETS[btn.dataset.preset];
+      if (!p) return;
+      state.exam_meta.preset_name = p.label;
+      state.exam_meta.target_total_points = p.target_total_points;
+      state.exam_meta.pages_per_student = p.pages_per_student;
+      state.default_rules = deepClone(p.default_rules);
+      renderAll();
+      toast(`已套用預設模式「${p.label}」`);
+    });
+  });
+
+  $("btnSaveMyPreset").addEventListener("click", () => {
+    const preset = {
+      exam_meta: { pages_per_student: state.exam_meta.pages_per_student, target_total_points: state.exam_meta.target_total_points },
+      default_rules: deepClone(state.default_rules)
+    };
+    localStorage.setItem("grading_my_preset", JSON.stringify(preset));
+    $("btnLoadMyPreset").style.display = "inline-flex";
+    toast("已儲存為瀏覽器預設模式");
+  });
+  $("btnLoadMyPreset").addEventListener("click", () => {
+    const raw = localStorage.getItem("grading_my_preset");
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    Object.assign(state.exam_meta, p.exam_meta || {});
+    state.default_rules = Object.assign({}, state.default_rules, p.default_rules || {});
+    renderAll();
+    toast("已載入你的自訂預設模式");
+  });
+
+  // 新增題目
+  $("btnAddChoice").addEventListener("click", () => {
+    state.questions.push({
+      id: `選擇${state.questions.length + 1}`, track: "choice", choice_kind: "single",
+      domain: ["1", "2", "3", "4", "5"], pts: 5, ans: "", page: 1, rule_override: "", format_note: ""
+    });
+    renderQuestions(); updateStatsAndViews();
+  });
+  $("btnAddFill").addEventListener("click", () => {
+    state.questions.push({
+      id: `填充${state.questions.length + 1}`, track: "fill", expected_type: "number",
+      vars: [], expected_count: 1, pts: 5, ans: "", page: 2, equivalence: "exact_value", format_note: ""
+    });
+    renderQuestions(); updateStatsAndViews();
+  });
+  $("btnAddProof").addEventListener("click", () => {
+    state.questions.push({
+      id: `證明${state.questions.length + 1}`, track: "proof", pts: 10, page: 2,
+      rubric_style: state.default_rules.default_rubric_style, ans_summary: "", custom_note: ""
+    });
+    renderQuestions(); updateStatsAndViews();
+  });
+
+  // 題目卡片動態編輯（事件委派）
+  const qList = $("questionList");
+  const handleQInput = (e, rerenderList) => {
+    const t = e.target;
+    const idx = parseInt(t.dataset.idx, 10);
+    const field = t.dataset.field;
+    if (isNaN(idx) || !field) return;
+    const q = state.questions[idx];
+    if (field === "pts" || field === "page" || field === "expected_count") {
+      q[field] = Number(t.value) || 0;
+    } else if (field === "domain" || field === "vars") {
+      q[field] = t.value.split(",").map(s => s.trim()).filter(Boolean);
+    } else if (field === "track") {
+      const basePts = q.pts, baseId = q.id, basePage = q.page || 1;
+      if (t.value === "choice") {
+        state.questions[idx] = { id: baseId, track: "choice", choice_kind: "single", domain: ["1", "2", "3", "4", "5"], pts: basePts, ans: "", page: basePage, rule_override: "", format_note: "" };
+      } else if (t.value === "fill") {
+        state.questions[idx] = { id: baseId, track: "fill", expected_type: "number", vars: [], expected_count: 1, pts: basePts, ans: "", page: basePage, equivalence: "exact_value", format_note: "" };
+      } else {
+        state.questions[idx] = { id: baseId, track: "proof", pts: basePts, page: basePage, rubric_style: state.default_rules.default_rubric_style, ans_summary: "", custom_note: "" };
+      }
+      renderQuestions();
+      updateStatsAndViews();
+      return;
+    } else {
+      q[field] = t.value;
+    }
+    if (rerenderList) renderQuestions();
+    else {
+      const card = t.closest(".q-card");
+      const { changedQIdx } = computeDiff(baseline, state);
+      if (card) card.classList.toggle("is-changed", changedQIdx.has(idx));
+    }
+    updateStatsAndViews();
+  };
+  qList.addEventListener("input", e => {
+    if (e.target.tagName === "INPUT") handleQInput(e, false);
+  });
+  qList.addEventListener("change", e => {
+    if (e.target.tagName === "SELECT") handleQInput(e, false);
+  });
+  qList.addEventListener("click", e => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const idx = parseInt(btn.dataset.idx, 10);
+    const act = btn.dataset.act;
+    if (act === "up" && idx > 0) {
+      [state.questions[idx - 1], state.questions[idx]] = [state.questions[idx], state.questions[idx - 1]];
+    } else if (act === "down" && idx < state.questions.length - 1) {
+      [state.questions[idx + 1], state.questions[idx]] = [state.questions[idx], state.questions[idx + 1]];
+    } else if (act === "del") {
+      state.questions.splice(idx, 1);
+    }
+    renderQuestions();
+    updateStatsAndViews();
+  });
+
+  // JSON 操作
+  $("btnPreviewBlind").addEventListener("click", () => {
+    $("blindJsonView").textContent = JSON.stringify(buildBlindConfig(state), null, 2);
+    $("blindModal").classList.add("open");
+  });
+  $("btnCloseBlind").addEventListener("click", () => $("blindModal").classList.remove("open"));
+  $("blindModal").addEventListener("click", e => {
+    if (e.target === $("blindModal")) $("blindModal").classList.remove("open");
+  });
+
+  $("btnExport").addEventListener("click", () => downloadJson(state, `exam_config_${state.exam_meta.class_name || "export"}.json`));
+  $("btnImport").addEventListener("click", () => $("fileImport").click());
+  $("fileImport").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed.exam_meta || !Array.isArray(parsed.questions)) throw new Error("缺少 exam_meta 或 questions 欄位");
+      baseline = deepClone(parsed);
+      state = deepClone(parsed);
+      renderAll();
+      toast(`已匯入 ${file.name}`);
+    } catch (err) {
+      toast("匯入失敗：" + err.message);
+    }
+    e.target.value = "";
+  });
+
+  $("btnCopyJson").addEventListener("click", () => copyText(JSON.stringify(state, null, 2), "已複製完整 exam_config.json"));
+  $("btnCopyDiff").addEventListener("click", () => {
+    const d = computeDiff(baseline, state);
+    copyText(d.changes.length ? d.changes.join("\n") : "無變更", "已複製變更摘要");
+  });
+  $("btnReset").addEventListener("click", () => {
+    state = deepClone(baseline);
+    renderAll();
+    toast("已還原至載入時狀態");
+  });
+
+  // 登入遮罩與 Header 按鈕
+  $("btnUseOffline").addEventListener("click", () => {
+    offlineBypass = true;
+    $("loginGate").classList.remove("open");
+    updateAuthUI();
+    toast("已進入本機離線模式（僅支援匯入／下載 JSON）");
+  });
+  $("btnHeaderAuth").addEventListener("click", () => {
+    if (idToken && isTokenAlive(idToken)) {
+      clearAuthSession(true, "");
+      toast("已登出 Google 帳號");
+      return;
+    }
+    if (!getActiveClientId()) {
+      $("connDetails").open = true;
+      $("clientId").focus();
+      toast("請先填入 Google OAuth 用戶端 ID 並按「記住並套用」");
+      return;
+    }
+    offlineBypass = false;
+    showLoginError("");
+    $("loginGate").classList.add("open");
+    initGoogleSignIn();
+  });
+
+  // Google 驗證與 GAS 連線設定
+  $("btnSaveConn").addEventListener("click", () => {
+    const cid = $("clientId").value.trim();
+    const gurl = $("gasUrl").value.trim();
+    localStorage.setItem("grading_client_id", cid);
+    localStorage.setItem("grading_gas_url", gurl);
+    localStorage.setItem("grading_job_id", $("jobId").value.trim());
+    gisInitializedFor = "";
+    updateAuthUI();
+    if (cid && (!idToken || !isTokenAlive(idToken))) {
+      offlineBypass = false;
+      showLoginError("");
+      $("loginGate").classList.add("open");
+      initGoogleSignIn();
+      toast("已儲存設定，請先完成 Google 登入");
+    } else {
+      toast("已記住 Google 用戶端 ID 與 GAS URL");
+    }
+  });
+  $("btnListJobs").addEventListener("click", () => listRemoteJobs(false));
+  $("jobSelect").addEventListener("change", e => {
+    if (!e.target.value) return;
+    $("jobId").value = e.target.value;
+    localStorage.setItem("grading_job_id", e.target.value);
+    loadRemoteConfig();
+  });
+  $("btnLoadRemote").addEventListener("click", loadRemoteConfig);
+  $("btnSubmit").addEventListener("click", submitConfig);
+}
+
+function downloadJson(obj, filename) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(`已下載 ${filename}`);
+}
+
+async function copyText(txt, okMsg) {
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast(okMsg);
+  } catch {
+    toast("複製失敗，請手動選取下方 JSON");
+  }
+}
+
+async function listRemoteJobs(silent) {
+  if (!getActiveGasUrl()) {
+    if (!silent) {
+      $("connDetails").open = true;
+      toast("請先填入獨立閱卷 GAS URL");
+    }
+    return;
+  }
+  try {
+    const data = await callGradingApi({ action: "listJobs" });
+    const sel = $("jobSelect");
+    const curJob = $("jobId").value.trim();
+    const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+    sel.innerHTML = `<option value="">${jobs.length ? "— 請選擇 Drive 任務 —" : "（目前無任務資料夾）"}</option>` +
+      jobs.map(j => {
+        const tag = j.status === "pending" ? "[待閱卷]" : "[已完成]";
+        const cfg = j.hasConfig ? "" : "（尚無設定檔）";
+        const selected = j.jobId === curJob ? " selected" : "";
+        return `<option value="${esc(j.jobId)}"${selected}>${esc(tag)} ${esc(j.jobId)}${esc(cfg)}</option>`;
+      }).join("");
+    if (!silent) toast(`已讀取 ${jobs.length} 個任務資料夾`);
+  } catch (err) {
+    if (!silent) toast("讀取清單失敗：" + err.message);
+  }
+}
+
+async function loadRemoteConfig() {
+  const url = getActiveGasUrl();
+  const jobId = $("jobId").value.trim();
+  if (!url || !jobId) {
+    toast("請先填入獨立閱卷 GAS URL 與任務 ID");
+    $("connDetails").open = true;
+    return;
+  }
+  try {
+    const data = await callGradingApi({ action: "getConfig", jobId });
+    if (!data.config) throw new Error("該任務資料夾內尚未有 exam_config.json");
+    baseline = deepClone(data.config);
+    state = deepClone(data.config);
+    localStorage.setItem("grading_job_id", jobId);
+    renderAll();
+    toast(`已從 Drive 載入任務「${jobId}」`);
+  } catch (err) {
+    toast("載入失敗：" + err.message);
+  }
+}
+
+async function submitConfig() {
+  const { issues } = validateConfig(state);
+  const errs = issues.filter(x => x.level === "err");
+  if (errs.length) {
+    toast("尚有錯誤：" + errs[0].msg);
+    return;
+  }
+  const diff = computeDiff(baseline, state);
+  const override = $("rerunStageOverride").value;
+  const fromStage = override === "auto"
+    ? (diff.recommendedStage === "none" ? "stage1" : diff.recommendedStage)
+    : override;
+
+  const url = getActiveGasUrl();
+  const jobId = $("jobId").value.trim();
+
+  if (!url || (offlineBypass && !idToken)) {
+    downloadJson(state, "exam_config.json");
+    toast(`離線模式已下載 exam_config.json（建議重跑：${fromStage}）`);
+    return;
+  }
+  if (!jobId) {
+    $("connDetails").open = true;
+    $("jobId").focus();
+    toast("請先選擇或輸入任務 ID（Drive 子資料夾名稱）");
+    return;
+  }
+
+  try {
+    $("btnSubmit").disabled = true;
+    $("btnSubmit").textContent = "送出中…";
+    const res = await callGradingApi({
+      action: "saveConfig",
+      jobId,
+      fromStage,
+      changes: diff.changes,
+      config: state
+    });
+    baseline = deepClone(state);
+    renderAll();
+    if (res.warning) {
+      toast(`已儲存設定（${res.warning}）`);
+    } else if (fromStage === "none" || !res.dispatched) {
+      toast(`已儲存更新至 Drive（備份：${res.backupName || "無舊檔"}）`);
+    } else {
+      toast(`已更新 Drive 並觸發 GitHub Actions：${fromStage}`);
+    }
+  } catch (err) {
+    toast("送出失敗：" + err.message);
+  } finally {
+    $("btnSubmit").disabled = false;
+    $("btnSubmit").textContent = "送出修正並觸發重跑";
+  }
+}
+
+bindStaticEvents();
+initConn();
+renderAll();
+</script>
+</body>
+</html>
