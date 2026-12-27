@@ -505,6 +505,40 @@
     </details>
   </div>
 
+  <div class="card" id="filePickerCard" style="padding:14px 16px; margin-bottom:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div>
+        <strong>待閱卷檔案總管（01_待閱卷）</strong>
+        <span id="pickerBreadcrumb" class="mono" style="margin-left:8px; opacity:.8;">/</span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn" id="btnPickerUp">上一層</button>
+        <button type="button" class="btn" id="btnPickerRefresh">重新整理</button>
+      </div>
+    </div>
+  
+    <div style="margin-top:10px; max-height:260px; overflow:auto; border:1px solid #334155; border-radius:8px;">
+      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+        <thead>
+          <tr style="text-align:left; border-bottom:1px solid #334155;">
+            <th style="padding:8px;">名稱</th>
+            <th style="padding:8px; width:84px;">參考答案</th>
+            <th style="padding:8px; width:84px;">學生作答</th>
+          </tr>
+        </thead>
+        <tbody id="pickerRows">
+          <tr><td colspan="3" style="padding:12px; opacity:.7;">請先登入 Google 帳號後按「重新整理」。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+      <input type="text" id="newJobName" placeholder="新建任務資料夾名稱（可留空，預設日期+時間）" style="flex:1; min-width:220px; padding:7px 10px;">
+      <span id="pickerSummary" class="mono" style="opacity:.85;">答案：未選｜作答：0 份</span>
+      <button type="button" class="btn btn-navy" id="btnCreateJob">建立任務並跑 Stage 0</button>
+    </div>
+  </div>
+
   <!-- KPI 狀態列 -->
   <div class="kpi-strip">
     <div class="kpi dark">
@@ -676,40 +710,6 @@
 </div>
 
 <div class="toast" id="toast"></div>
-
-<div class="card" id="filePickerCard" style="padding:14px 16px; margin-bottom:14px;">
-  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-    <div>
-      <strong>待閱卷檔案總管（01_待閱卷）</strong>
-      <span id="pickerBreadcrumb" class="mono" style="margin-left:8px; opacity:.8;">/</span>
-    </div>
-    <div style="display:flex; gap:6px;">
-      <button type="button" class="btn" id="btnPickerUp">上一層</button>
-      <button type="button" class="btn" id="btnPickerRefresh">重新整理</button>
-    </div>
-  </div>
-
-  <div style="margin-top:10px; max-height:260px; overflow:auto; border:1px solid #334155; border-radius:8px;">
-    <table style="width:100%; border-collapse:collapse; font-size:13px;">
-      <thead>
-        <tr style="text-align:left; border-bottom:1px solid #334155;">
-          <th style="padding:8px;">名稱</th>
-          <th style="padding:8px; width:84px;">參考答案</th>
-          <th style="padding:8px; width:84px;">學生作答</th>
-        </tr>
-      </thead>
-      <tbody id="pickerRows">
-        <tr><td colspan="3" style="padding:12px; opacity:.7;">請先登入 Google 帳號後按「重新整理」。</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;">
-    <input type="text" id="newJobName" placeholder="新建任務資料夾名稱（可留空，預設日期+時間）" style="flex:1; min-width:220px; padding:7px 10px;">
-    <span id="pickerSummary" class="mono" style="opacity:.85;">答案：未選｜作答：0 份</span>
-    <button type="button" class="btn btn-navy" id="btnCreateJob">建立任務並跑 Stage 0</button>
-  </div>
-</div>
 
 <script>
 // === 預設範本資料（單元 6 圓方程式 109 班） ===
